@@ -1,3 +1,5 @@
+> **Fork for WaypointMU.** `github.com/itsnotyoutoday/gopher-lua` is yuin/gopher-lua v1.1.2 (plus upstream main's README change) with compiler fixes WaypointMU needs, under its own module path so it is used without replace directives. Fixes: `x = A and B` assigned to an existing local (branch `fix-and-or-assign`, offered upstream).
+
 # GopherLua: VM and compiler for Lua in Go.
 
 [![PkgGoDev](https://pkg.go.dev/badge/github.com/yuin/gopher-lua.svg)](https://pkg.go.dev/github.com/yuin/gopher-lua) [![test](https://github.com/yuin/gopher-lua/workflows/test/badge.svg?branch=master&event=push)](https://github.com/yuin/gopher-lua/actions?query=workflow:test) [![Coverage Status](https://coveralls.io/repos/github/yuin/gopher-lua/badge.svg?branch=master)](https://coveralls.io/github/yuin/gopher-lua)
