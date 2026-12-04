@@ -171,6 +171,9 @@ type Global struct {
 	Registry      *LTable
 	Global        *LTable
 
+	// hook is the debug hook (SetHook) shared by every thread of this state; nil when none
+	hook *hookState
+
 	builtinMts map[int]LValue
 	tempFiles  []*os.File
 	gccount    int32
@@ -197,8 +200,14 @@ type LState struct {
 	catchBase int
 	// goCalls counts the Lua calls made from Go that are running on this state (callR): a Go
 	// function may yield only when there is none (CanYield).
-	goCalls     int
-	mainLoop    func(*LState, *callFrame)
+	goCalls  int
+	mainLoop func(*LState, *callFrame)
+	// debug hook state of this thread (debughook.go): hookYielded is set while a hook keeps the
+	// thread suspended; hookResume makes the next hook step deliver hookPending, the events of
+	// the suspended position not delivered yet, instead of tracking the instruction again
+	hookYielded bool
+	hookResume  bool
+	hookPending uint8
 	ctx         context.Context
 	ctxCancelFn context.CancelFunc
 }

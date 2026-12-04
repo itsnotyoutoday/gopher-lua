@@ -9,6 +9,7 @@ import (
 func mainLoop(L *LState, baseframe *callFrame) {
 	var inst uint32
 	var cf *callFrame
+	g := L.G // shared by the threads of a state, never changes: one load per instruction for the hook check
 
 	if L.stack.IsEmpty() {
 		return
@@ -22,6 +23,9 @@ func mainLoop(L *LState, baseframe *callFrame) {
 
 	for {
 		cf = L.currentFrame
+		if g.hook != nil && hookStep(L, cf) {
+			return
+		}
 		inst = cf.Fn.Proto.Code[cf.Pc]
 		cf.Pc++
 		if jumpTable[int(inst>>26)](L, inst, baseframe) == 1 {
@@ -33,6 +37,7 @@ func mainLoop(L *LState, baseframe *callFrame) {
 func mainLoopWithContext(L *LState, baseframe *callFrame) {
 	var inst uint32
 	var cf *callFrame
+	g := L.G // shared by the threads of a state, never changes: one load per instruction for the hook check
 
 	if L.stack.IsEmpty() {
 		return
@@ -46,6 +51,9 @@ func mainLoopWithContext(L *LState, baseframe *callFrame) {
 
 	for {
 		cf = L.currentFrame
+		if g.hook != nil && hookStep(L, cf) {
+			return
+		}
 		inst = cf.Fn.Proto.Code[cf.Pc]
 		cf.Pc++
 		select {

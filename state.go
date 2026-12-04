@@ -141,6 +141,11 @@ type callFrame struct {
 	NArgs      int
 	NRet       int
 	TailCall   int
+	// debug hook bookkeeping (debughook.go): the pc the hook last saw in this frame, and whether
+	// the frame was entered under the hook (frameEntered: a call event fired, so a return event
+	// will) or found already running when the hook first saw it (frameAdopted).
+	hookPc    int32
+	hookState uint8
 }
 
 type callFrameStack interface {
@@ -2192,6 +2197,10 @@ func (ls *LState) Resume(th *LState, fn *LFunction, args ...LValue) (ResumeState
 		cf.NArgs = len(args)
 		th.initCallFrame(cf)
 		th.Panic = panicWithoutTraceback
+	} else if th.hookYielded {
+		// suspended by a debug hook between two instructions: the frame's registers are live, so
+		// the resume values are discarded
+		th.resumeHookYield()
 	} else {
 		for _, arg := range args {
 			th.Push(arg)

@@ -27,6 +27,7 @@ func (ls *LState) ResetThread() bool {
 	ls.Dead = false
 	ls.wrapped = false
 	ls.catchBase = 0
+	ls.hookYielded, ls.hookResume, ls.hookPending = false, false, 0
 	if ls.ctxCancelFn != nil {
 		ls.ctxCancelFn()
 	}

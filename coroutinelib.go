@@ -72,6 +72,10 @@ func coResume(L *LState) int {
 		cf.NArgs = nargs
 		th.initCallFrame(cf)
 		th.Panic = panicWithoutTraceback
+	} else if th.hookYielded {
+		// suspended by a debug hook: the resume values are discarded (see resumeHookYield)
+		L.SetTop(1)
+		th.resumeHookYield()
 	} else {
 		nargs := L.GetTop() - 1
 		L.XMoveTo(th, nargs)
