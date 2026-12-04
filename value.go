@@ -194,7 +194,10 @@ type LState struct {
 	// catchBase is the first register the innermost protected call (PCall) unwinds when it
 	// catches an error: raising an error closes the open upvalues from there up, so the
 	// functions that keep running below keep theirs open. 0 outside any protected call.
-	catchBase   int
+	catchBase int
+	// goCalls counts the Lua calls made from Go that are running on this state (callR): a Go
+	// function may yield only when there is none (CanYield).
+	goCalls     int
 	mainLoop    func(*LState, *callFrame)
 	ctx         context.Context
 	ctxCancelFn context.CancelFunc

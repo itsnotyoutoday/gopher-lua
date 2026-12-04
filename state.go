@@ -1242,6 +1242,10 @@ func (ls *LState) pushCallFrame(cf callFrame, fn LValue, meta bool) { // +inline
 } // +inline-end
 
 func (ls *LState) callR(nargs, nret, rbase int) {
+	// a Lua function called from Go (the API, a metamethod, an iterator) runs in a nested loop: a
+	// Go function under it may not yield (CanYield)
+	ls.goCalls++
+	defer func() { ls.goCalls-- }()
 	base := ls.reg.Top() - nargs - 1
 	if rbase < 0 {
 		rbase = base
