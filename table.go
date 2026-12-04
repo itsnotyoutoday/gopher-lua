@@ -72,6 +72,7 @@ func (tb *LTable) Append(value LValue) {
 	}
 	if len(tb.array) == 0 || tb.array[len(tb.array)-1] != LNil {
 		tb.array = append(tb.array, value)
+		tb.pullHashInts()
 	} else {
 		i := len(tb.array) - 2
 		for ; i >= 0; i-- {
@@ -100,19 +101,25 @@ func (tb *LTable) Insert(i int, value LValue) {
 	tb.array = append(tb.array, LNil)
 	copy(tb.array[i+1:], tb.array[i:])
 	tb.array[i] = value
+	tb.pullHashInts()
 }
 
 // MaxN returns a maximum number key that nil value does not exist before it.
 func (tb *LTable) MaxN() int {
-	if tb.array == nil {
-		return 0
-	}
+	n := 0
 	for i := len(tb.array) - 1; i >= 0; i-- {
 		if tb.array[i] != LNil {
-			return i + 1
+			n = i + 1
+			break
 		}
 	}
-	return 0
+	// integer keys too far past the array to be in it
+	for k := range tb.dict {
+		if kv, ok := k.(LNumber); ok && isArrayKey(kv) && int(kv) > n {
+			n = int(kv)
+		}
+	}
+	return n
 }
 
 // Remove removes from this table the element at a given position.
@@ -147,23 +154,7 @@ func (tb *LTable) Remove(pos int) LValue {
 func (tb *LTable) RawSet(key LValue, value LValue) {
 	switch v := key.(type) {
 	case LNumber:
-		if isArrayKey(v) {
-			if tb.array == nil {
-				tb.array = make([]LValue, 0, defaultArrayCap)
-			}
-			index := int(v) - 1
-			alen := len(tb.array)
-			switch {
-			case index == alen:
-				tb.array = append(tb.array, value)
-			case index > alen:
-				for i := 0; i < (index - alen); i++ {
-					tb.array = append(tb.array, LNil)
-				}
-				tb.array = append(tb.array, value)
-			case index < alen:
-				tb.array[index] = value
-			}
+		if isArrayKey(v) && tb.setArray(int(v)-1, value) {
 			return
 		}
 	case LString:
@@ -176,25 +167,70 @@ func (tb *LTable) RawSet(key LValue, value LValue) {
 
 // RawSetInt sets a given LValue at a position `key` without the __newindex metamethod.
 func (tb *LTable) RawSetInt(key int, value LValue) {
-	if key < 1 || key >= MaxArrayIndex {
+	if key < 1 || key >= MaxArrayIndex || !tb.setArray(key-1, value) {
 		tb.RawSetH(LNumber(key), value)
-		return
+	}
+}
+
+// setArray stores value at the 0-based index of the array part when the index is in it, right
+// after it, or a short way past it (the gap is padded with nils); it reports false for an index
+// further out, which belongs in the hash part. Without that limit one large integer key (say
+// r*65536 + g*256 + b) would allocate an array of that many slots, as Lua's own tables do not:
+// they keep the array part at least half full. Integer keys in the hash part are always past the
+// end of the array; when the array grows over them they move into it, so lookups, # and next see
+// each key in one place.
+func (tb *LTable) setArray(index int, value LValue) bool {
+	alen := len(tb.array)
+	if index < alen {
+		tb.array[index] = value
+		return true
+	}
+	if value == LNil {
+		// past the end: the key, if anywhere, is in the hash part
+		return false
+	}
+	if index-alen > max(alen, defaultArrayCap) {
+		return false
 	}
 	if tb.array == nil {
-		tb.array = make([]LValue, 0, 32)
+		tb.array = make([]LValue, 0, defaultArrayCap)
 	}
-	index := key - 1
-	alen := len(tb.array)
-	switch {
-	case index == alen:
-		tb.array = append(tb.array, value)
-	case index > alen:
-		for i := 0; i < (index - alen); i++ {
-			tb.array = append(tb.array, LNil)
+	for i := alen; i < index; i++ {
+		tb.array = append(tb.array, tb.takeHashInt(i+1))
+	}
+	if tb.dict != nil {
+		delete(tb.dict, LNumber(index+1))
+	}
+	tb.array = append(tb.array, value)
+	tb.pullHashInts()
+	return true
+}
+
+// takeHashInt removes integer key k from the hash part, returning its value (nil when absent).
+func (tb *LTable) takeHashInt(k int) LValue {
+	if tb.dict == nil {
+		return LNil
+	}
+	key := LNumber(k)
+	v, ok := tb.dict[key]
+	if !ok {
+		return LNil
+	}
+	delete(tb.dict, key)
+	return v
+}
+
+// pullHashInts moves the integer keys that now continue the array part out of the hash part.
+func (tb *LTable) pullHashInts() {
+	if len(tb.dict) == 0 {
+		return
+	}
+	for {
+		v := tb.takeHashInt(len(tb.array) + 1)
+		if v == LNil {
+			return
 		}
-		tb.array = append(tb.array, value)
-	case index < alen:
-		tb.array[index] = value
+		tb.array = append(tb.array, v)
 	}
 }
 
@@ -252,14 +288,10 @@ func (tb *LTable) RawGet(key LValue) LValue {
 	switch v := key.(type) {
 	case LNumber:
 		if isArrayKey(v) {
-			if tb.array == nil {
-				return LNil
+			// past the array, an integer key is in the hash part
+			if index := int(v) - 1; index < len(tb.array) {
+				return tb.array[index]
 			}
-			index := int(v) - 1
-			if index >= len(tb.array) {
-				return LNil
-			}
-			return tb.array[index]
 		}
 	case LString:
 		if tb.strdict == nil {
@@ -281,14 +313,17 @@ func (tb *LTable) RawGet(key LValue) LValue {
 
 // RawGetInt returns an LValue at position `key` without __index metamethod.
 func (tb *LTable) RawGetInt(key int) LValue {
-	if tb.array == nil {
+	index := key - 1
+	if index >= 0 && index < len(tb.array) {
+		return tb.array[index]
+	}
+	if tb.dict == nil {
 		return LNil
 	}
-	index := int(key) - 1
-	if index >= len(tb.array) || index < 0 {
-		return LNil
+	if v, ok := tb.dict[LNumber(key)]; ok {
+		return v
 	}
-	return tb.array[index]
+	return LNil
 }
 
 // RawGet returns an LValue associated with a given key without __index metamethod.
@@ -365,7 +400,8 @@ func (tb *LTable) Next(key LValue) (LValue, LValue) {
 					}
 				}
 			}
-			if tb.array == nil || index == len(tb.array) {
+			// an integer key in the hash part is past the array: its successor is found below
+			if index == len(tb.array) {
 				if (tb.dict == nil || len(tb.dict) == 0) && (tb.strdict == nil || len(tb.strdict) == 0) {
 					return LNil, LNil
 				}

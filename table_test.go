@@ -231,3 +231,57 @@ func TestTableForEach(t *testing.T) {
 		}
 	})
 }
+
+func TestTableSparseIntegerKeys(t *testing.T) {
+	tbl := newLTable(0, 0)
+	tbl.RawSetInt(16777215, LString("far"))
+	if len(tbl.array) != 0 {
+		t.Fatalf("a far integer key grew the array part to %d slots", len(tbl.array))
+	}
+	errorIfNotEqual(t, LString("far"), tbl.RawGetInt(16777215))
+	errorIfNotEqual(t, LString("far"), tbl.RawGet(LNumber(16777215)))
+	errorIfNotEqual(t, 0, tbl.Len())
+	errorIfNotEqual(t, 16777215, tbl.MaxN())
+
+	// next visits it once and ends
+	k, v := tbl.Next(LNil)
+	errorIfNotEqual(t, LNumber(16777215), k)
+	errorIfNotEqual(t, LString("far"), v)
+	k, _ = tbl.Next(k)
+	errorIfNotEqual(t, LNil, k)
+
+	// keys filled in from the end move into the array part as it reaches them
+	rev := newLTable(0, 0)
+	for i := 100; i >= 1; i-- {
+		rev.RawSetInt(i, LNumber(i))
+	}
+	errorIfNotEqual(t, 100, len(rev.array))
+	errorIfNotEqual(t, 0, len(rev.dict))
+	errorIfNotEqual(t, 100, rev.Len())
+	n := 0
+	for k, _ := rev.Next(LNil); k != LNil; k, _ = rev.Next(k) {
+		n++
+	}
+	errorIfNotEqual(t, 100, n)
+
+	// a short gap is padded, and a hash key in the gap moves into the array
+	gap := newLTable(0, 0)
+	gap.RawSetInt(1, LNumber(1))
+	gap.RawSetInt(40, LNumber(40))
+	errorIfNotEqual(t, 1, len(gap.array))
+	gap.RawSetInt(2, LNumber(2))
+	gap.RawSetInt(30, LNumber(30))
+	errorIfNotEqual(t, 30, len(gap.array))
+	gap.RawSetInt(41, LNumber(41))
+	errorIfNotEqual(t, 41, len(gap.array))
+	errorIfNotEqual(t, LNumber(40), gap.RawGetInt(40))
+	errorIfNotEqual(t, 0, len(gap.dict))
+
+	// setting a far key to nil deletes it and allocates nothing
+	tbl.RawSetInt(16777215, LNil)
+	errorIfNotEqual(t, LNil, tbl.RawGetInt(16777215))
+	tbl.RawSetInt(9000000, LNil)
+	errorIfNotEqual(t, 0, len(tbl.array))
+	k, _ = tbl.Next(LNil)
+	errorIfNotEqual(t, LNil, k)
+}
