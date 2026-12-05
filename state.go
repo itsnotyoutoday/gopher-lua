@@ -2205,6 +2205,7 @@ func (ls *LState) Resume(th *LState, fn *LFunction, args ...LValue) (ResumeState
 		for _, arg := range args {
 			th.Push(arg)
 		}
+		th.adjustResume()
 	}
 	top := ls.GetTop()
 	threadRun(th)

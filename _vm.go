@@ -119,6 +119,7 @@ func callGFunction(L *LState, tailcall bool) bool {
 
 	if gfnret < 0 {
 		switchToParentThread(L, L.GetTop(), false, false)
+		L.noteYield(frame.NRet)
 		return true
 	}
 

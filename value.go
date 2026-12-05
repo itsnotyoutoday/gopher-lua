@@ -208,6 +208,11 @@ type LState struct {
 	hookYielded bool
 	hookResume  bool
 	hookPending uint8
+	// a Go function's yield (noteYield): the results its caller takes (yieldNRet, MultRet for
+	// all) and the register they start at, so a resume adjusts its values to them (adjustResume)
+	yieldAdjust bool
+	yieldBase   int
+	yieldNRet   int
 	ctx         context.Context
 	ctxCancelFn context.CancelFunc
 }
