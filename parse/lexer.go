@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/gopher-lua/ast"
+	"github.com/waypointmu/gopher-lua/ast"
 )
 
 const EOF = -1

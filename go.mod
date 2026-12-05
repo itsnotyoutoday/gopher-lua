@@ -1,4 +1,4 @@
-module github.com/itsnotyoutoday/gopher-lua
+module github.com/waypointmu/gopher-lua
 
 go 1.23
 

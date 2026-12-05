@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/itsnotyoutoday/gopher-lua/pm"
+	"github.com/waypointmu/gopher-lua/pm"
 )
 
 const emptyLString LString = LString("")

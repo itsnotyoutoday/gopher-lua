@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gopher-lua/parse"
+	"github.com/waypointmu/gopher-lua/parse"
 )
 
 const maxMemory = 40

@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/itsnotyoutoday/gopher-lua/parse"
+	"github.com/waypointmu/gopher-lua/parse"
 )
 
 const MultRet = -1
